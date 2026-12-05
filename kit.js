@@ -9,7 +9,7 @@
    aenderungen {t,n, c:[[id,vorher,nachher]]}
    punkte    {t,n, z:10, i:[[id,titel]]}
    termine   {t,n, i:[[id,titel,"2027-03-15"]]}   Datumsfeld je Meilenstein, Abstand in Tagen
-   luecke    {t,n, x:"Hallo {Name},\nTermin am {Datum:date} in {Ort?|Raum}"}   Platzhalter {key[:type][?][|hinweis]}, ? = optional
+   luecke    {t,n, x:"Hallo {Name},\nTermin am {Datum:date} in {Ort?|Raum}"}   Platzhalter {key[:type][?][=vorbelegung][|hinweis]}, ? = optional; mit Vorbelegung kommen nur Änderungen zurück
    Stile nur inline (Klassen aus eingefügten Stylesheets greifen im Widget nicht verlässlich). */
 (function () {
   var S = {
@@ -332,23 +332,31 @@
   }
 
   function luecke(d, id) {
-    var r = root(id), F = [];
+    var r = root(id), F = [], DASH = ";border-style:dashed;border-color:var(--border-accent)";
     head(r, d);
+    if (/\{[^}]*=/.test(d.x)) r.appendChild(el("p", S.s + ";margin-bottom:8px", "Gestrichelt = meine Vermutung · nur Falsches ändern"));
     var box = el("div", S.card + ";font-size:15px;line-height:2.1;white-space:pre-wrap");
+    var IST = "display:inline-block;width:auto;height:30px;font-size:15px;padding:0 6px;margin:0 2px;vertical-align:baseline";
     d.x.split(/\{([^}]+)\}/).forEach(function (part, k) {
       if (k % 2 === 0) { if (part) box.appendChild(document.createTextNode(part)); return; }
-      var ph = part.split("|"), spec = ph[0], opt = /\?$/.test(spec), kt = spec.replace(/\?$/, "").split(":");
-      var inp = el("input", "display:inline-block;width:auto;height:30px;font-size:15px;padding:0 6px;margin:0 2px;vertical-align:baseline");
-      inp.type = kt[1] || "text"; inp.placeholder = ph[1] || kt[0];
-      if (inp.type === "text") inp.size = Math.max(6, (ph[1] || kt[0]).length + 2);
-      inp.oninput = function () { var e = r.querySelector("[data-err]"); if (e) e.textContent = ""; };
-      box.appendChild(inp); F.push([kt[0], inp, opt]);
+      var hp = part.split("|"), vp = hp[0].split("="), spec = vp[0], val = vp[1] || "";
+      var opt = /\?$/.test(spec), kt = spec.replace(/\?$/, "").split(":");
+      var inp = el("input", IST + (val ? DASH : ""));
+      inp.type = kt[1] || "text"; inp.placeholder = hp[1] || kt[0]; inp.value = val;
+      if (inp.type === "text") inp.size = Math.max(6, (val || hp[1] || kt[0]).length + 2);
+      inp.oninput = function () {
+        inp.style.cssText = IST + (val && inp.value === val ? DASH : "");
+        var e = r.querySelector("[data-err]"); if (e) e.textContent = "";
+      };
+      box.appendChild(inp); F.push([kt[0], inp, opt, val]);
     });
     r.appendChild(box);
     sendBtn(r, function () {
       var miss = F.filter(function (f) { return !f[2] && !f[1].value.trim(); }).map(function (f) { return f[0]; });
       if (miss.length) { err(r, "Noch leer: " + miss.join(", ")); return; }
-      send((d.n || "Lückentext") + ": " + F.map(function (f) { return f[0] + "=" + (f[1].value.trim() || "–"); }).join("; "));
+      var pre = F.some(function (f) { return f[3]; });
+      var ch = F.filter(function (f) { return !pre || f[1].value.trim() !== f[3]; });
+      send((d.n || "Lückentext") + ": " + (ch.length ? ch.map(function (f) { return f[0] + "=" + (f[1].value.trim() || "–"); }).join("; ") : "nichts geändert") + (pre ? "; Rest wie vorbelegt" : ""));
     });
   }
 
