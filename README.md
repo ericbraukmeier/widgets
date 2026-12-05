@@ -20,6 +20,7 @@ Einbindung über jsDelivr, immer auf einen festen Commit:
   - `Kit.markieren`: Stift wählen, Sätze antippen
   - `Kit.aenderungen`: Änderungen gelten als angenommen, Antippen lehnt ab
   - `Kit.punkte`: feste Punktzahl auf Einträge verteilen
+  - `Kit.luecke`: Platzhalter einer Vorlage als Felder im Text
   - `Kit.termine`: Datumsfeld je Meilenstein, zeigt Abstände und Reihenfolgefehler
 - `grill.js`: Verhörrunden des Skills grill-me (`GrillMe.render`, Ziel-Element `<div id="grill">`).
 
