@@ -1,0 +1,26 @@
+# widgets
+
+Darstellungscode für Inline-Widgets in Claude. Enthält nur Code, keine Inhalte: Die Einträge kommen bei jeder Anzeige aus dem Chat.
+
+Einbindung über jsDelivr, immer auf einen festen Commit:
+
+```html
+<div id="kit"></div>
+<script src="https://cdn.jsdelivr.net/gh/ericbraukmeier/widgets@<commit>/kit.js"></script>
+<script>Kit.eimer({ t: "Backlog", p: "Must", max: 3, i: [["1", "Board-Folien"], ["2", "Literatur"]] })</script>
+```
+
+## Dateien
+
+- `kit.js`: Eingabeformen. Jede Form schickt das Ergebnis per Knopf als eine Nachricht zurück in den Chat.
+  - `Kit.stapel`: Einträge einzeln, große Optionsknöpfe, Grund als zweiter Schritt
+  - `Kit.streichen`: Liste, Antippen streicht durch, nur Ausnahmen zählen
+  - `Kit.eimer`: Einträge Kategorien zuordnen; zu voller Eimer führt in einen Paarvergleich
+  - `Kit.paar`: Paarvergleich, ergibt eine Rangfolge
+  - `Kit.markieren`: Stift wählen, Sätze antippen
+  - `Kit.aenderungen`: Änderungen gelten als angenommen, Antippen lehnt ab
+  - `Kit.punkte`: feste Punktzahl auf Einträge verteilen
+  - `Kit.zeitstrahl`: Meilenstein antippen, dann Monat
+- `grill.js`: Verhörrunden des Skills grill-me (`GrillMe.render`, Ziel-Element `<div id="grill">`).
+
+Datenformate stehen im Kopfkommentar der jeweiligen Datei. Stile werden nur inline gesetzt, weil Klassen aus eingefügten Stylesheets im Widget nicht verlässlich greifen.
