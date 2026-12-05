@@ -20,7 +20,7 @@ Einbindung über jsDelivr, immer auf einen festen Commit:
   - `Kit.markieren`: Stift wählen, Sätze antippen
   - `Kit.aenderungen`: Änderungen gelten als angenommen, Antippen lehnt ab
   - `Kit.punkte`: feste Punktzahl auf Einträge verteilen
-  - `Kit.zeitstrahl`: Meilenstein antippen, dann Monat
+  - `Kit.termine`: Datumsfeld je Meilenstein, zeigt Abstände und Reihenfolgefehler
 - `grill.js`: Verhörrunden des Skills grill-me (`GrillMe.render`, Ziel-Element `<div id="grill">`).
 
 Datenformate stehen im Kopfkommentar der jeweiligen Datei. Stile werden nur inline gesetzt, weil Klassen aus eingefügten Stylesheets im Widget nicht verlässlich greifen.

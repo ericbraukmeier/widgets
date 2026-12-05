@@ -8,7 +8,7 @@
    markieren {t,n, m:["unklar","streichen","belegen"], s:["Satz 1","Satz 2"]}
    aenderungen {t,n, c:[[id,vorher,nachher]]}
    punkte    {t,n, z:10, i:[[id,titel]]}
-   zeitstrahl {t,n, von:"2027-01", bis:"2027-06", i:[[id,titel,"2027-03"]]}
+   termine   {t,n, i:[[id,titel,"2027-03-15"]]}   Datumsfeld je Meilenstein, Abstand in Tagen
    Stile nur inline (Klassen aus eingefügten Stylesheets greifen im Widget nicht verlässlich). */
 (function () {
   var S = {
@@ -27,7 +27,6 @@
     grid: "display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px",
     x: ";text-decoration:line-through;color:var(--text-muted)"
   };
-  var MON = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
 
   function el(tag, st, text) {
     var e = document.createElement(tag);
@@ -296,41 +295,40 @@
     });
   }
 
-  function zeitstrahl(d, id) {
-    var r = root(id), M = [], sel = null, pos = {};
-    var y = +d.von.slice(0, 4), m = +d.von.slice(5, 7) - 1, ey = +d.bis.slice(0, 4), em = +d.bis.slice(5, 7) - 1;
-    while (y < ey || (y === ey && m <= em)) { M.push(y + "-" + (m < 9 ? "0" : "") + (m + 1)); m++; if (m > 11) { m = 0; y++; } }
-    d.i.forEach(function (e) { pos[e[0]] = e[2]; });
-    function lab(k) { return MON[+k.slice(5, 7) - 1] + " " + k.slice(2, 4); }
-    function draw() {
-      r.innerHTML = ""; head(r, d);
-      r.appendChild(el("p", S.s + ";margin-bottom:8px", "Meilenstein antippen, dann Monat"));
-      var bar = el("div", "display:grid;grid-template-columns:repeat(" + M.length + ",minmax(0,1fr));gap:4px;margin-bottom:12px");
-      M.forEach(function (k) {
-        var cnt = d.i.filter(function (e) { return pos[e[0]] === k; }).length;
-        var c = el("button", "height:auto;padding:6px 0;font-size:11px;line-height:1.3;border-radius:6px" + (cnt ? S.on : "") + (sel ? ";border-color:var(--border-accent)" : ""));
-        c.appendChild(el("div", "", MON[+k.slice(5, 7) - 1]));
-        c.appendChild(el("div", "font-weight:500", cnt ? String(cnt) : "·"));
-        c.onclick = function () { if (sel) { pos[sel] = k; sel = null; draw(); } };
-        bar.appendChild(c);
+  function termine(d, id) {
+    var r = root(id), V = {}, rows = [];
+    d.i.forEach(function (e) { V[e[0]] = e[2]; });
+    function fmt(x) { return x ? x.slice(8, 10) + "." + x.slice(5, 7) + "." + x.slice(2, 4) : "–"; }
+    function days(a, b) { return Math.round((Date.parse(b) - Date.parse(a)) / 864e5); }
+    head(r, d);
+    r.appendChild(el("p", S.s + ";margin-bottom:4px", "Datum antippen zum Ändern"));
+    d.i.forEach(function (e) {
+      var row = el("div", S.row + ";cursor:default"), tb = el("div"), info = el("p", S.s), inp = el("input", "width:150px;flex:none");
+      tb.appendChild(el("p", S.t, e[1])); tb.appendChild(info);
+      inp.type = "date"; inp.value = e[2];
+      inp.oninput = function () { V[e[0]] = inp.value; paint(); };
+      row.appendChild(tb); row.appendChild(inp); r.appendChild(row); rows.push([e, info]);
+    });
+    function paint() {
+      rows.forEach(function (x, k) {
+        var e = x[0], t = [], bad = false;
+        if (k && V[e[0]] && V[d.i[k - 1][0]]) {
+          var dd = days(V[d.i[k - 1][0]], V[e[0]]);
+          bad = dd < 0; t.push(bad ? "liegt vor dem vorigen Meilenstein" : "+" + dd + " Tage");
+        }
+        if (V[e[0]] !== e[2]) t.push("vorher " + fmt(e[2]));
+        x[1].textContent = t.join(" · ");
+        x[1].style.cssText = S.s + (bad ? ";color:var(--text-danger)" : V[e[0]] !== e[2] ? ";color:var(--text-accent)" : "");
       });
-      r.appendChild(bar);
-      d.i.forEach(function (e) {
-        var moved = pos[e[0]] !== e[2];
-        var row = el("div", S.row + (sel === e[0] ? ";background:var(--bg-accent)" : ""));
-        row.setAttribute("role", "button");
-        row.appendChild(el("p", S.t, e[1]));
-        row.appendChild(el("span", "font-size:13px;white-space:nowrap;" + (moved ? "color:var(--text-accent);font-weight:500" : "color:var(--text-secondary)"), lab(pos[e[0]]) + (moved ? " (vorher " + lab(e[2]) + ")" : "")));
-        row.onclick = function () { sel = sel === e[0] ? null : e[0]; draw(); };
-        r.appendChild(row);
-      });
-      sendBtn(r, function () {
-        var ch = d.i.filter(function (e) { return pos[e[0]] !== e[2]; });
-        send((d.n || "Zeitstrahl") + ": " + (ch.length ? ch.map(function (e) { return e[1] + " " + e[2] + " → " + pos[e[0]]; }).join("; ") : "keine Änderung"));
-      });
+      var er = r.querySelector("[data-err]"); if (er) er.textContent = "";
     }
-    draw();
+    paint();
+    sendBtn(r, function () {
+      if (d.i.some(function (e) { return !V[e[0]]; })) { err(r, "Jeder Meilenstein braucht ein Datum"); return; }
+      var ch = d.i.filter(function (e) { return V[e[0]] !== e[2]; });
+      send((d.n || "Termine") + ": " + (ch.length ? ch.map(function (e) { return e[1] + " " + fmt(e[2]) + " → " + fmt(V[e[0]]); }).join("; ") : "keine Änderung"));
+    });
   }
 
-  window.Kit = { stapel: stapel, streichen: streichen, eimer: eimer, paar: paar, markieren: markieren, aenderungen: aenderungen, punkte: punkte, zeitstrahl: zeitstrahl };
+  window.Kit = { stapel: stapel, streichen: streichen, eimer: eimer, paar: paar, markieren: markieren, aenderungen: aenderungen, punkte: punkte, termine: termine };
 })();
