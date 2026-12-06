@@ -2,7 +2,7 @@
 
 Darstellungscode für Inline-Widgets in Claude. Enthält nur Code, keine Inhalte: Die Einträge kommen bei jeder Anzeige aus dem Chat.
 
-Einbindung über jsDelivr, immer auf einen festen Commit:
+Einbindung über jsDelivr, immer auf den aktuellen Commit von `main` (beim Anzeigen auflösen, z. B. `git ls-remote https://github.com/ericbraukmeier/widgets refs/heads/main`), weil jsDelivr `@main` nach einem Push bis zu 12 Stunden und Browser bis zu 7 Tage zwischenspeichern:
 
 ```html
 <div id="kit"></div>

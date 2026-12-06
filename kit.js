@@ -3,7 +3,8 @@
    Alle Formen: Kit.<form>(daten, rootId?) ; rootId Standard "kit". t = Überschrift, n = Präfix der Rückmeldung.
    stapel    {t,n, o:["rein","raus","unklar"], g:{raus:["Thema","Methode"]}, f:"Platzhalter"|false, i:[[id,titel,unterzeile]]}
               f: Textfeld unter jedem Eintrag (Standard an); Knopf "Anders" nimmt nur den Text, sonst geht der Text als Notiz mit;
-                 im Grund-Schritt zusätzlich Freitext "Anderer Grund". Einbinden mit ?v=<commit>, weil Browser @main 7 Tage cachen
+                 im Grund-Schritt zusätzlich Freitext "Anderer Grund".
+   Einbinden über den aktuellen Commit von main (beim Anzeigen per git ls-remote auflösen), weil jsDelivr @main bis 12 h und Browser bis 7 Tage cachen.
    streichen {t,n, s:"raus", i:[[id,titel,unterzeile]]}
    eimer     {t,n, b:["Must","Should","Could"], p:"Must", max:3, i:[[id,titel]]}   p/max: zu voller Eimer -> Paarvergleich
    paar      {t,n, i:[[id,titel]]}
