@@ -10,6 +10,9 @@
    punkte    {t,n, z:10, i:[[id,titel]]}
    termine   {t,n, i:[[id,titel,"2027-03-15"]]}   Datumsfeld je Meilenstein, Abstand in Tagen
    luecke    {t,n, x:"Hallo {Name},\nTermin am {Datum:date} in {Ort?|Raum}"}   Platzhalter {key[:type][?][=vorbelegung][|hinweis]}, ? = optional; mit Vorbelegung kommen nur Änderungen zurück
+   start     {t, s:"Weiter", q:[{k,l,f:"upload|karten|pills|kacheln|regler|datum|text", v:vorbelegung, m:mehrfach, other:true,
+              o:["Text"] | [["Titel","tabler-icon","Unterzeile"]] | [["Titel","doc|slides|table|chart"]], min,max,step,a:["links","rechts"], ph}]}
+              Start-Formular in der Elicitation-Hülle der App; verdrahtet sich selbst, falls die App es nicht tut
    Stile nur inline (Klassen aus eingefügten Stylesheets greifen im Widget nicht verlässlich). */
 (function () {
   var S = {
@@ -360,5 +363,86 @@
     });
   }
 
-  window.Kit = { stapel: stapel, streichen: streichen, eimer: eimer, paar: paar, markieren: markieren, aenderungen: aenderungen, punkte: punkte, termine: termine, luecke: luecke };
+  var HSVG = '<svg viewBox="0 0 20 20" fill="currentColor"><path d="M11.586 2a1.5 1.5 0 0 1 1.06.44l2.914 2.914a1.5 1.5 0 0 1 .44 1.06V16.5a1.5 1.5 0 0 1-1.5 1.5h-9a1.5 1.5 0 0 1-1.492-1.347L4 16.5v-13A1.5 1.5 0 0 1 5.5 2zM5.5 3a.5.5 0 0 0-.5.5v13a.5.5 0 0 0 .5.5h9a.5.5 0 0 0 .5-.5V7h-2.5A1.5 1.5 0 0 1 11 5.5V3zm7.04 10.304a.5.5 0 0 1 .92.392c-.295.69-.871 1.304-1.66 1.304-.487 0-.892-.234-1.2-.574-.309.34-.713.574-1.2.574-.486 0-.892-.233-1.2-.574-.31.34-.714.574-1.2.574a.5.5 0 0 1 0-1c.212 0 .52-.18.74-.696l.034-.067a.5.5 0 0 1 .886.067c.221.516.528.696.74.696.213 0 .52-.18.74-.696l.035-.067a.5.5 0 0 1 .885.067c.22.516.527.696.74.696s.519-.18.74-.696m0-4a.5.5 0 0 1 .92.392c-.295.69-.871 1.304-1.66 1.304-.487 0-.892-.234-1.2-.574-.309.34-.713.574-1.2.574-.486 0-.892-.233-1.2-.574-.31.34-.714.574-1.2.574a.5.5 0 0 1 0-1c.212 0 .52-.18.74-.696l.034-.067a.5.5 0 0 1 .886.067c.221.516.528.696.74.696.213 0 .52-.18.74-.696l.035-.067a.5.5 0 0 1 .885.067c.22.516.527.696.74.696s.519-.18.74-.696M12 5.5a.5.5 0 0 0 .5.5h2.293L12 3.207z"/></svg>', USVG = '<svg viewBox="0 0 20 20" fill="currentColor"><path d="M16.5 13a.5.5 0 0 1 .5.5v2a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 15.5v-2a.5.5 0 0 1 1 0v2a.5.5 0 0 0 .5.5h11a.5.5 0 0 0 .5-.5v-2a.5.5 0 0 1 .5-.5M10 3a.5.5 0 0 1 .374.168l4 4.5.059.082a.5.5 0 0 1-.732.65l-.075-.068L10.5 4.814V13.5a.5.5 0 0 1-1 0V4.814L6.374 8.332a.5.5 0 0 1-.748-.664l4-4.5.08-.071A.5.5 0 0 1 10 3"/></svg>';
+  var TILE = {
+    doc: '<rect x="8" y="3" width="32" height="30" rx="2"/><line x1="14" y1="11" x2="34" y2="11"/><line x1="14" y1="17" x2="34" y2="17"/><line x1="14" y1="23" x2="28" y2="23"/>',
+    slides: '<rect x="3" y="6" width="26" height="18" rx="2"/><rect x="19" y="14" width="26" height="18" rx="2"/>',
+    table: '<rect x="4" y="4" width="40" height="28" rx="2"/><line x1="4" y1="13" x2="44" y2="13"/><line x1="4" y1="22" x2="44" y2="22"/><line x1="18" y1="4" x2="18" y2="32"/><line x1="31" y1="4" x2="31" y2="32"/>',
+    chart: '<rect x="6" y="20" width="7" height="12"/><rect x="17" y="12" width="7" height="20"/><rect x="28" y="6" width="7" height="26"/><line x1="3" y1="33" x2="45" y2="33"/>'
+  };
+  function esc(t) { return String(t == null ? "" : t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function start(d, id) {
+    var r = root(id), sent = false, orig = window.sendPrompt;
+    if (typeof orig === "function") window.sendPrompt = function (m) { sent = true; return orig.apply(this, arguments); };
+    var CARD = "border-radius:12px;padding:14px 16px;display:flex;gap:12px;align-items:flex-start;text-align:left;min-width:160px;box-shadow:0 1px 2px rgba(0,0,0,0.04)";
+    var TST = "width:110px;border-radius:12px;padding:14px 10px;display:flex;flex-direction:column;align-items:center;gap:8px;box-shadow:0 1px 2px rgba(0,0,0,0.04)";
+    function pressed(q, v) { var dv = q.v == null ? [] : [].concat(q.v); return dv.indexOf(v) >= 0 ? "true" : "false"; }
+    var h = '<form class="elicit"><div class="elicit-header">' + HSVG + '<span>' + esc(d.t || "Details") + '</span></div><div class="elicit-body">';
+    d.q.forEach(function (q) {
+      h += '<div class="elicit-group"><label class="elicit-question">' + esc(q.l) + '</label>';
+      if (q.f === "upload") {
+        h += '<div class="elicit-files" data-name="' + esc(q.k) + '"><label class="elicit-dropzone">' + USVG + '<span>Datei wählen</span><input type="file" multiple></label></div>' +
+          '<textarea class="elicit-textarea" data-name="' + esc(q.k) + '_text" placeholder="' + esc(q.ph || "oder Text einfügen") + '">' + esc(q.v || "") + '</textarea>';
+      } else if (q.f === "karten" || q.f === "pills" || q.f === "kacheln") {
+        h += '<div class="elicit-pills" data-name="' + esc(q.k) + '" data-multi="' + (q.m ? "true" : "false") + '">';
+        q.o.forEach(function (o) {
+          var v = typeof o === "string" ? o : o[0];
+          var a = ' type="button" class="elicit-pill" data-value="' + esc(v) + '" aria-pressed="' + pressed(q, v) + '"';
+          if (q.f === "pills") h += '<button' + a + '>' + esc(v) + '</button>';
+          else if (q.f === "karten") h += '<button' + a + ' style="' + CARD + '">' + (o[1] ? '<i class="ti ti-' + esc(o[1]) + '" style="font-size:20px" aria-hidden="true"></i>' : "") + '<span><span style="font-size:13px;font-weight:500">' + esc(v) + '</span>' + (o[2] ? '<br><span style="font-size:11px;color:var(--text-muted)">' + esc(o[2]) + '</span>' : "") + '</span></button>';
+          else h += '<button' + a + ' style="' + TST + '"><svg width="48" height="36" viewBox="0 0 48 36" fill="none" stroke="currentColor" stroke-width="1.5">' + (TILE[o[1]] || TILE.doc) + '</svg><span style="font-size:13px;font-weight:500">' + esc(v) + '</span></button>';
+        });
+        if (q.other) h += '<button type="button" class="elicit-pill" data-value="Andere" data-other aria-pressed="false">Andere</button>';
+        h += '</div>';
+        if (q.other) h += '<input type="text" class="elicit-other" data-for="' + esc(q.k) + '" placeholder="Was genau?" hidden>';
+      } else if (q.f === "regler") {
+        h += '<div style="display:flex;align-items:center;gap:8px"><span style="font-size:12px;color:var(--text-muted)">' + esc((q.a || [])[0] || q.min) + '</span><input type="range" data-name="' + esc(q.k) + '" min="' + (q.min || 0) + '" max="' + (q.max || 10) + '" step="' + (q.step || 1) + '" value="' + (q.v != null ? q.v : q.min || 0) + '" style="flex:1"><span style="font-size:12px;color:var(--text-muted)">' + esc((q.a || [])[1] || q.max) + '</span></div>';
+      } else if (q.f === "datum") {
+        h += '<input type="date" class="elicit-date" data-name="' + esc(q.k) + '" value="' + esc(q.v || "") + '">';
+      } else {
+        h += '<textarea class="elicit-textarea" data-name="' + esc(q.k) + '" placeholder="' + esc(q.ph || "") + '">' + esc(q.v || "") + '</textarea>';
+      }
+      h += '</div>';
+    });
+    h += '</div><div class="elicit-footer"><button type="button" class="elicit-skip">Überspringen</button><button type="button" class="elicit-submit">' + esc(d.s || "Weiter") + '</button></div></form>';
+    r.innerHTML = h;
+    function later(fn) { setTimeout(fn, 60); }
+    [].forEach.call(r.querySelectorAll(".elicit-pill"), function (p) {
+      p.addEventListener("click", function () {
+        var before = p.getAttribute("aria-pressed");
+        later(function () {
+          if (p.getAttribute("aria-pressed") !== before) return;
+          var grp = p.parentNode, multi = grp.getAttribute("data-multi") === "true", on = before !== "true";
+          if (!multi && on) [].forEach.call(grp.querySelectorAll(".elicit-pill"), function (x) { x.setAttribute("aria-pressed", "false"); });
+          p.setAttribute("aria-pressed", on ? "true" : "false");
+          if (p.hasAttribute("data-other")) { var o = r.querySelector('.elicit-other[data-for="' + grp.getAttribute("data-name") + '"]'); if (o) o.hidden = !on; }
+        });
+      });
+    });
+    function label(k) { k = k.replace(/_text$/, ""); return k.charAt(0).toUpperCase() + k.slice(1).replace(/_/g, " "); }
+    function collect() {
+      var parts = [];
+      d.q.forEach(function (q) {
+        var v = "";
+        if (q.f === "upload") {
+          var f = r.querySelector('.elicit-files[data-name="' + q.k + '"] input[type=file]'), t = r.querySelector('[data-name="' + q.k + '_text"]');
+          var names = f && f.files ? [].map.call(f.files, function (x) { return x.name; }) : [];
+          v = [names.length ? names.join(", ") + " (Datei)" : "", t && t.value.trim()].filter(Boolean).join(" · ");
+        } else if (q.f === "karten" || q.f === "pills" || q.f === "kacheln") {
+          var sel = [].filter.call(r.querySelectorAll('.elicit-pills[data-name="' + q.k + '"] .elicit-pill'), function (p) { return p.getAttribute("aria-pressed") === "true"; })
+            .map(function (p) { if (p.hasAttribute("data-other")) { var o = r.querySelector('.elicit-other[data-for="' + q.k + '"]'); return "Andere: " + (o ? o.value.trim() : ""); } return p.getAttribute("data-value"); });
+          v = sel.join(", ");
+        } else { var e = r.querySelector('[data-name="' + q.k + '"]'); v = e ? e.value.trim() : ""; }
+        if (v) parts.push(label(q.k) + ": " + v);
+      });
+      return (d.t || "Details") + " — " + (parts.join(" · ") || "keine Angaben");
+    }
+    function own(btn, msg) {
+      btn.addEventListener("click", function () { sent = false; later(function () { if (!sent && typeof orig === "function") orig(msg()); }); });
+    }
+    own(r.querySelector(".elicit-submit"), collect);
+    own(r.querySelector(".elicit-skip"), function () { return "(Formular übersprungen – mit Standardwerten weiter)"; });
+  }
+
+  window.Kit = { stapel: stapel, streichen: streichen, eimer: eimer, paar: paar, markieren: markieren, aenderungen: aenderungen, punkte: punkte, termine: termine, luecke: luecke, start: start };
 })();
