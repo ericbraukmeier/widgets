@@ -438,7 +438,7 @@
       return (d.t || "Details") + " — " + (parts.join(" · ") || "keine Angaben");
     }
     function own(btn, msg) {
-      btn.addEventListener("click", function () { sent = false; later(function () { if (!sent && typeof orig === "function") orig(msg()); }); });
+      btn.addEventListener("click", function () { sent = false; later(function () { if (!sent && typeof orig === "function") orig(msg() + " [kit]"); }); });
     }
     own(r.querySelector(".elicit-submit"), collect);
     own(r.querySelector(".elicit-skip"), function () { return "(Formular übersprungen – mit Standardwerten weiter)"; });
