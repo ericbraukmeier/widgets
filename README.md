@@ -21,7 +21,7 @@ Einbindung über jsDelivr, immer auf einen festen Commit:
   - `Kit.aenderungen`: Änderungen gelten als angenommen, Antippen lehnt ab
   - `Kit.punkte`: feste Punktzahl auf Einträge verteilen
   - `Kit.luecke`: Platzhalter einer Vorlage als Felder im Text
-  - `Kit.start`: Start-Formular (Upload, Karten, Knöpfe, Kacheln, Regler, Datum, Freitext) in der Formular-Hülle der App
+  - `Kit.start`: Start-Formular (Karten, Knöpfe, Kacheln, Regler, Datum, Freitext; Dateien über den normalen Chat-Anhang)
   - `Kit.termine`: Datumsfeld je Meilenstein, zeigt Abstände und Reihenfolgefehler
 - `grill.js`: Verhörrunden des Skills grill-me (`GrillMe.render`, Ziel-Element `<div id="grill">`).
 
