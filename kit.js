@@ -1,7 +1,8 @@
 /* widgets/kit.js: Eingabeformen als Inline-Widgets in Claude. Nur Code, keine Inhalte.
    Einbindung: <div id="kit"></div><script src=".../kit.js"></script><script>Kit.eimer({...})</script>
    Alle Formen: Kit.<form>(daten, rootId?) ; rootId Standard "kit". t = Überschrift, n = Präfix der Rückmeldung.
-   stapel    {t,n, o:["rein","raus","unklar"], g:{raus:["Thema","Methode"]}, i:[[id,titel,unterzeile]]}
+   stapel    {t,n, o:["rein","raus","unklar"], g:{raus:["Thema","Methode"]}, f:"Platzhalter"|false, i:[[id,titel,unterzeile]]}
+              f: Textfeld unter jedem Eintrag (Standard an); Knopf "Anders" nimmt nur den Text, sonst geht der Text als Notiz mit
    streichen {t,n, s:"raus", i:[[id,titel,unterzeile]]}
    eimer     {t,n, b:["Must","Should","Could"], p:"Must", max:3, i:[[id,titel]]}   p/max: zu voller Eimer -> Paarvergleich
    paar      {t,n, i:[[id,titel]]}
@@ -61,12 +62,19 @@
   }
 
   function stapel(d, id) {
-    var r = root(id), i = 0, R = [], o = d.o || ["rein", "raus"], g = d.g || {};
+    var r = root(id), i = 0, R = [], T = [], o = d.o || ["rein", "raus"], g = d.g || {}, ta = null;
+    var feld = d.f !== false;
+    function note() { if (ta) T[i] = ta.value.trim().replace(/;/g, ","); return T[i] || ""; }
+    function pick(v) { note(); R[i] = v; i++; draw(); }
+    function label(k) {
+      if (R[k] === "anders") return "anders: " + T[k];
+      return R[k] + (T[k] ? " (Notiz: " + T[k] + ")" : "");
+    }
     function backBtn(fn) { btn(r, "← Zurück", fn, S.back); }
     function draw() {
-      r.innerHTML = ""; head(r, d);
+      r.innerHTML = ""; head(r, d); ta = null;
       if (i >= d.i.length) {
-        var res = d.i.map(function (e, k) { return e[0] + "=" + R[k]; }).join("; ");
+        var res = d.i.map(function (e, k) { return e[0] + "=" + label(k); }).join("; ");
         r.appendChild(el("p", S.t, "Fertig: " + res));
         backBtn(function () { i--; draw(); });
         sendBtn(r, function () { send((d.n || "Stapel") + ": " + res); });
@@ -75,15 +83,26 @@
       var e = d.i[i];
       r.appendChild(el("p", S.s + ";margin-bottom:8px", (i + 1) + " von " + d.i.length));
       var c = el("div", S.card); c.appendChild(textBlock(e)); r.appendChild(c);
+      if (feld) {
+        ta = el("textarea", "width:100%;min-height:60px;font-size:14px;box-sizing:border-box;margin-top:8px");
+        ta.placeholder = typeof d.f === "string" ? d.f : "Soll es anders werden? Dann hier beschreiben";
+        ta.value = T[i] || "";
+        ta.oninput = function () { var x = r.querySelector("[data-err]"); if (x) x.textContent = ""; };
+        r.appendChild(ta);
+      }
       var gr = el("div", S.grid);
       o.forEach(function (v) {
-        btn(gr, v, function () { if (g[v]) reason(v); else { R[i] = v; i++; draw(); } }, S.big);
+        btn(gr, v, function () { if (g[v]) { note(); reason(v); } else pick(v); }, S.big);
       });
       r.appendChild(gr);
-      if (i) backBtn(function () { i--; draw(); });
+      if (feld) btn(r, "Anders, wie im Textfeld", function () {
+        if (!note()) { err(r, "Erst ins Textfeld schreiben, wie es anders sein soll"); return; }
+        R[i] = "anders"; i++; draw();
+      }, S.big + ";margin-top:12px");
+      if (i) backBtn(function () { note(); i--; draw(); });
     }
     function reason(v) {
-      r.innerHTML = ""; head(r, d);
+      r.innerHTML = ""; head(r, d); ta = null;
       r.appendChild(el("p", S.t + ";font-weight:500", v + ": warum?"));
       var gr = el("div", S.grid);
       g[v].forEach(function (x) { btn(gr, x, function () { R[i] = v + " (" + x + ")"; i++; draw(); }, S.big); });

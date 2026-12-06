@@ -13,7 +13,7 @@ Einbindung über jsDelivr, immer auf einen festen Commit:
 ## Dateien
 
 - `kit.js`: Eingabeformen. Jede Form schickt das Ergebnis per Knopf als eine Nachricht zurück in den Chat.
-  - `Kit.stapel`: Einträge einzeln, große Optionsknöpfe, Grund als zweiter Schritt
+  - `Kit.stapel`: Einträge einzeln, große Optionsknöpfe, Grund als zweiter Schritt, Textfeld unter jedem Eintrag für „anders“
   - `Kit.streichen`: Liste, Antippen streicht durch, nur Ausnahmen zählen
   - `Kit.eimer`: Einträge Kategorien zuordnen; zu voller Eimer führt in einen Paarvergleich
   - `Kit.paar`: Paarvergleich, ergibt eine Rangfolge
