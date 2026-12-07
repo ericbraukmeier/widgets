@@ -13,6 +13,8 @@
    punkte    {t,n, z:10, i:[[id,titel]]}
    termine   {t,n, i:[[id,titel,"2027-03-15"]]}   Datumsfeld je Meilenstein, Abstand in Tagen
    luecke    {t,n, x:"Hallo {Name},\nTermin am {Datum:date} in {Ort?|Raum}"}   Platzhalter {key[:type][?][=vorbelegung][|hinweis]}, ? = optional; mit Vorbelegung kommen nur Änderungen zurück
+             frei:true -> ganzer Text editierbar (Lücken markiert), an:"empfaenger@…", Knöpfe "In Mail öffnen" (mailto, Zeile "Betreff: …" wird Betreff)
+                und "Text kopieren"; Senden: nur Lücken geändert -> "key=wert", sonst "n: Volltext\n<text>"
    start     {t, s:"Weiter", q:[{k,l,f:"upload|karten|pills|kacheln|regler|datum|text", v:vorbelegung, m:mehrfach, other:true,
               o:["Text"] | [["Titel","tabler-icon","Unterzeile"]] | [["Titel","doc|slides|table|chart"]], min,max,step,a:["links","rechts"], ph}]}
               Start-Formular im Kit-Stil; upload = Hinweis auf normalen Chat-Anhang plus Textfeld
@@ -366,7 +368,112 @@
     });
   }
 
+  function lueckeFrei(d, id) {
+    var r = root(id), F = [], parts = [];
+    var GAP = "padding:0 2px;border-radius:0;background:var(--bg-accent);color:var(--text-accent);border-bottom:1.5px ";
+    function gapStyle(f) {
+      var v = f.s.textContent;
+      if (!v.trim() || (!f.v && v === f.h)) return GAP + "solid var(--border-danger)";
+      return GAP + (f.v && v === f.v ? "dashed" : "solid") + " var(--border-accent)";
+    }
+    head(r, d);
+    r.appendChild(el("p", S.s + ";margin-bottom:8px", "Ganzer Text editierbar · markiert = meine Vermutung"));
+    var box = el("div", S.card + ";font-size:15px;line-height:1.9;white-space:pre-wrap;outline:none");
+    try { box.contentEditable = "plaintext-only"; } catch (e) { box.contentEditable = "true"; }
+    if (box.contentEditable !== "plaintext-only") box.contentEditable = "true";
+    box.setAttribute("data-frei", "");
+    box.spellcheck = true;
+    d.x.split(/\{([^}]+)\}/).forEach(function (part, k) {
+      if (k % 2 === 0) { if (part) box.appendChild(document.createTextNode(part)); parts.push(part); return; }
+      var hp = part.split("|"), vp = hp[0].split("="), spec = vp[0], val = vp[1] || "";
+      var opt = /\?$/.test(spec), key = spec.replace(/\?$/, "").split(":")[0];
+      var f = { k: key, v: val, h: hp[1] || key, o: opt, s: el("span") };
+      f.s.setAttribute("data-gap", key);
+      f.s.textContent = val || f.h;
+      f.s.style.cssText = gapStyle(f);
+      box.appendChild(f.s); F.push(f); parts.push(f);
+    });
+    function plain(n) {
+      var out = "";
+      for (var c = n.firstChild; c; c = c.nextSibling) {
+        if (c.nodeType === 3) out += c.nodeValue;
+        else if (c.nodeName === "BR") out += "\n";
+        else if (c.nodeName === "DIV" || c.nodeName === "P") { if (out && !/\n$/.test(out)) out += "\n"; out += plain(c); }
+        else out += plain(c);
+      }
+      return out;
+    }
+    function norm(t) { return t.replace(/ /g, " ").replace(/\r/g, "").replace(/[ \t]+$/gm, "").replace(/\s+$/, ""); }
+    function text() { return norm(plain(box)); }
+    function live(f) { return f.s.isConnected && box.contains(f.s); }
+    function onlyGaps() {
+      if (F.some(function (f) { return !live(f); })) return false;
+      var tpl = parts.map(function (p) { return typeof p === "string" ? p : p.s.textContent; }).join("");
+      return norm(tpl) === text();
+    }
+    function missing() {
+      return F.filter(function (f) {
+        if (f.o || !live(f)) return false;
+        var v = f.s.textContent.trim();
+        return !v || (!f.v && v === f.h);
+      }).map(function (f) { return f.k; });
+    }
+    function split() {
+      var t = text(), m = t.match(/^Betreff:[ \t]*(.*)\n?/);
+      return m ? { an: d.an || "", sub: m[1].trim(), body: t.slice(m[0].length).replace(/^\n+/, "") } : { an: d.an || "", sub: "", body: t };
+    }
+    var msg = el("p", S.s + ";margin:8px 0 0");
+    function note(t, bad) { msg.textContent = t; msg.style.color = bad ? "var(--text-danger)" : "var(--text-secondary)"; }
+    box.oninput = function () { F.forEach(function (f) { if (live(f)) f.s.style.cssText = gapStyle(f); }); note(""); };
+    r.appendChild(box);
+    var row = el("div", "display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px");
+    var mail = el("button", "width:100%", "In Mail öffnen");
+    var copy = el("button", "width:100%", "Text kopieren");
+    row.appendChild(mail); row.appendChild(copy); r.appendChild(row);
+    function guard() { var miss = missing(); if (miss.length) { note("Noch leer: " + miss.join(", "), true); return false; } return true; }
+    mail.onclick = function () {
+      if (!guard()) return;
+      var p = split(), q = [];
+      if (p.sub) q.push("subject=" + encodeURIComponent(p.sub));
+      q.push("body=" + encodeURIComponent(p.body));
+      var url = "mailto:" + encodeURIComponent(p.an).replace(/%40/g, "@") + "?" + q.join("&");
+      try {
+        if (typeof window.openLink === "function") window.openLink(url);
+        else if (!window.open(url, "_blank")) window.location.href = url;
+        note("Mail-App angefragt. Öffnet sich nichts: Text kopieren.");
+      } catch (e) { note("Mail-App lässt sich hier nicht öffnen: Text kopieren.", true); }
+    };
+    function fallbackCopy(t) {
+      var ta = el("textarea", "position:absolute;left:-9999px;top:0");
+      ta.value = t; r.appendChild(ta); ta.select();
+      var ok = false;
+      try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+      r.removeChild(ta);
+      return ok;
+    }
+    copy.onclick = function () {
+      if (!guard()) return;
+      var p = split(), t = p.body;
+      var done = function () { note(p.sub ? "Text kopiert (ohne Betreff). Betreff: " + p.sub : "Text kopiert."); };
+      var fail = function () { if (fallbackCopy(t)) done(); else note("Kopieren blockiert: Text im Feld markieren und kopieren.", true); };
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, fail);
+        else fail();
+      } catch (e) { fail(); }
+    };
+    r.appendChild(msg);
+    sendBtn(r, function () {
+      if (!guard()) return;
+      var n = d.n || "Lückentext";
+      if (!onlyGaps()) { send(n + ": Volltext\n" + text()); return; }
+      var pre = F.some(function (f) { return f.v; });
+      var ch = F.filter(function (f) { return !pre || f.s.textContent.trim() !== f.v; });
+      send(n + ": " + (ch.length ? ch.map(function (f) { return f.k + "=" + (f.s.textContent.trim() || "–"); }).join("; ") : "nichts geändert") + (pre ? "; Rest wie vorbelegt" : ""));
+    });
+  }
+
   function luecke(d, id) {
+    if (d.frei) return lueckeFrei(d, id);
     var r = root(id), F = [], DASH = ";border-style:dashed;border-color:var(--border-accent)";
     head(r, d);
     if (/\{[^}]*=/.test(d.x)) r.appendChild(el("p", S.s + ";margin-bottom:8px", "Gestrichelt = meine Vermutung · nur Falsches ändern"));
