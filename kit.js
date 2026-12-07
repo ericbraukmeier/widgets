@@ -373,6 +373,13 @@
     var IST = "display:inline-block;width:auto;height:30px;font-size:15px;padding:0 6px;margin:0 2px;vertical-align:baseline";
     var DASH = ";border-style:dashed;border-color:var(--border-accent)";
     function gapStyle(f) { return IST + (f.v && f.i.value === f.v ? DASH : ""); }
+    var WT = ["So.", "Mo.", "Di.", "Mi.", "Do.", "Fr.", "Sa."];
+    function gv(inp) {
+      var v = inp.value, m = inp.type === "date" && /^(\d{4})-(\d{2})-(\d{2})$/.exec(v);
+      if (!m) return v;
+      var wd = WT[new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).getUTCDay()];
+      return wd + ", " + m[3] + "." + m[2] + "." + (+m[1] === new Date().getFullYear() ? "" : m[1]);
+    }
     head(r, d);
     r.appendChild(el("p", S.s + ";margin-bottom:8px", "Ganzer Text editierbar · Felder: gestrichelt = meine Vermutung"));
     var box = el("div", S.card + ";font-size:15px;line-height:2.1;white-space:pre-wrap;outline:none");
@@ -396,7 +403,7 @@
       var out = "";
       for (var c = n.firstChild; c; c = c.nextSibling) {
         if (c.nodeType === 3) out += c.nodeValue;
-        else if (c.nodeType === 1 && c.hasAttribute("data-gap")) { var gi = c.querySelector("input"); out += gi ? gi.value : ""; }
+        else if (c.nodeType === 1 && c.hasAttribute("data-gap")) { var gi = c.querySelector("input"); out += gi ? gv(gi) : ""; }
         else if (c.nodeName === "BR") out += "\n";
         else if (c.nodeName === "DIV" || c.nodeName === "P") { if (out && !/\n$/.test(out)) out += "\n"; out += plain(c); }
         else out += plain(c);
@@ -408,7 +415,7 @@
     function live(f) { return f.s.isConnected && box.contains(f.s); }
     function onlyGaps() {
       if (F.some(function (f) { return !live(f); })) return false;
-      var tpl = parts.map(function (p) { return typeof p === "string" ? p : p.i.value; }).join("");
+      var tpl = parts.map(function (p) { return typeof p === "string" ? p : gv(p.i); }).join("");
       return norm(tpl) === text();
     }
     function missing() {
@@ -467,7 +474,7 @@
       if (!onlyGaps()) { send(n + ": Volltext\n" + text()); return; }
       var pre = F.some(function (f) { return f.v; });
       var ch = F.filter(function (f) { return !pre || f.i.value.trim() !== f.v; });
-      send(n + ": " + (ch.length ? ch.map(function (f) { return f.k + "=" + (f.i.value.trim() || "–"); }).join("; ") : "nichts geändert") + (pre ? "; Rest wie vorbelegt" : ""));
+      send(n + ": " + (ch.length ? ch.map(function (f) { return f.k + "=" + (gv(f.i).trim() || "–"); }).join("; ") : "nichts geändert") + (pre ? "; Rest wie vorbelegt" : ""));
     });
   }
 
