@@ -13,7 +13,7 @@
    punkte    {t,n, z:10, i:[[id,titel]]}
    termine   {t,n, i:[[id,titel,"2027-03-15"]]}   Datumsfeld je Meilenstein, Abstand in Tagen
    luecke    {t,n, x:"Hallo {Name},\nTermin am {Datum:date} in {Ort?|Raum}"}   Platzhalter {key[:type][?][=vorbelegung][|hinweis]}, ? = optional; mit Vorbelegung kommen nur Änderungen zurück
-             frei:true -> ganzer Text editierbar (Lücken markiert), an:"empfaenger@…", Knöpfe "In Mail öffnen" (mailto, Zeile "Betreff: …" wird Betreff)
+             frei:true -> ganzer Text editierbar, Lücken bleiben Eingabefelder, an:"empfaenger@…", Knöpfe "In Mail öffnen" (mailto, Zeile "Betreff: …" wird Betreff)
                 und "Text kopieren"; Senden: nur Lücken geändert -> "key=wert", sonst "n: Volltext\n<text>"
    start     {t, s:"Weiter", q:[{k,l,f:"upload|karten|pills|kacheln|regler|datum|text", v:vorbelegung, m:mehrfach, other:true,
               o:["Text"] | [["Titel","tabler-icon","Unterzeile"]] | [["Titel","doc|slides|table|chart"]], min,max,step,a:["links","rechts"], ph}]}
@@ -370,15 +370,12 @@
 
   function lueckeFrei(d, id) {
     var r = root(id), F = [], parts = [];
-    var GAP = "padding:0 2px;border-radius:0;background:var(--bg-accent);color:var(--text-accent);border-bottom:1.5px ";
-    function gapStyle(f) {
-      var v = f.s.textContent;
-      if (!v.trim() || (!f.v && v === f.h)) return GAP + "solid var(--border-danger)";
-      return GAP + (f.v && v === f.v ? "dashed" : "solid") + " var(--border-accent)";
-    }
+    var IST = "display:inline-block;width:auto;height:30px;font-size:15px;padding:0 6px;margin:0 2px;vertical-align:baseline";
+    var DASH = ";border-style:dashed;border-color:var(--border-accent)";
+    function gapStyle(f) { return IST + (f.v && f.i.value === f.v ? DASH : ""); }
     head(r, d);
-    r.appendChild(el("p", S.s + ";margin-bottom:8px", "Ganzer Text editierbar · markiert = meine Vermutung"));
-    var box = el("div", S.card + ";font-size:15px;line-height:1.9;white-space:pre-wrap;outline:none");
+    r.appendChild(el("p", S.s + ";margin-bottom:8px", "Ganzer Text editierbar · Felder: gestrichelt = meine Vermutung"));
+    var box = el("div", S.card + ";font-size:15px;line-height:2.1;white-space:pre-wrap;outline:none");
     try { box.contentEditable = "plaintext-only"; } catch (e) { box.contentEditable = "true"; }
     if (box.contentEditable !== "plaintext-only") box.contentEditable = "true";
     box.setAttribute("data-frei", "");
@@ -386,17 +383,20 @@
     d.x.split(/\{([^}]+)\}/).forEach(function (part, k) {
       if (k % 2 === 0) { if (part) box.appendChild(document.createTextNode(part)); parts.push(part); return; }
       var hp = part.split("|"), vp = hp[0].split("="), spec = vp[0], val = vp[1] || "";
-      var opt = /\?$/.test(spec), key = spec.replace(/\?$/, "").split(":")[0];
-      var f = { k: key, v: val, h: hp[1] || key, o: opt, s: el("span") };
-      f.s.setAttribute("data-gap", key);
-      f.s.textContent = val || f.h;
-      f.s.style.cssText = gapStyle(f);
-      box.appendChild(f.s); F.push(f); parts.push(f);
+      var opt = /\?$/.test(spec), kt = spec.replace(/\?$/, "").split(":");
+      var w = el("span"), inp = el("input");
+      w.contentEditable = "false"; w.setAttribute("data-gap", kt[0]);
+      inp.type = kt[1] || "text"; inp.placeholder = hp[1] || kt[0]; inp.value = val;
+      if (inp.type === "text") inp.size = Math.max(6, (val || hp[1] || kt[0]).length + 2);
+      var f = { k: kt[0], v: val, o: opt, s: w, i: inp };
+      inp.style.cssText = gapStyle(f);
+      w.appendChild(inp); box.appendChild(w); F.push(f); parts.push(f);
     });
     function plain(n) {
       var out = "";
       for (var c = n.firstChild; c; c = c.nextSibling) {
         if (c.nodeType === 3) out += c.nodeValue;
+        else if (c.nodeType === 1 && c.hasAttribute("data-gap")) { var gi = c.querySelector("input"); out += gi ? gi.value : ""; }
         else if (c.nodeName === "BR") out += "\n";
         else if (c.nodeName === "DIV" || c.nodeName === "P") { if (out && !/\n$/.test(out)) out += "\n"; out += plain(c); }
         else out += plain(c);
@@ -408,14 +408,13 @@
     function live(f) { return f.s.isConnected && box.contains(f.s); }
     function onlyGaps() {
       if (F.some(function (f) { return !live(f); })) return false;
-      var tpl = parts.map(function (p) { return typeof p === "string" ? p : p.s.textContent; }).join("");
+      var tpl = parts.map(function (p) { return typeof p === "string" ? p : p.i.value; }).join("");
       return norm(tpl) === text();
     }
     function missing() {
       return F.filter(function (f) {
         if (f.o || !live(f)) return false;
-        var v = f.s.textContent.trim();
-        return !v || (!f.v && v === f.h);
+        return !f.i.value.trim();
       }).map(function (f) { return f.k; });
     }
     function split() {
@@ -424,7 +423,7 @@
     }
     var msg = el("p", S.s + ";margin:8px 0 0");
     function note(t, bad) { msg.textContent = t; msg.style.color = bad ? "var(--text-danger)" : "var(--text-secondary)"; }
-    box.oninput = function () { F.forEach(function (f) { if (live(f)) f.s.style.cssText = gapStyle(f); }); note(""); };
+    box.oninput = function () { F.forEach(function (f) { if (live(f)) f.i.style.cssText = gapStyle(f); }); note(""); };
     r.appendChild(box);
     var row = el("div", "display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px");
     var mail = el("button", "width:100%", "In Mail öffnen");
@@ -467,8 +466,8 @@
       var n = d.n || "Lückentext";
       if (!onlyGaps()) { send(n + ": Volltext\n" + text()); return; }
       var pre = F.some(function (f) { return f.v; });
-      var ch = F.filter(function (f) { return !pre || f.s.textContent.trim() !== f.v; });
-      send(n + ": " + (ch.length ? ch.map(function (f) { return f.k + "=" + (f.s.textContent.trim() || "–"); }).join("; ") : "nichts geändert") + (pre ? "; Rest wie vorbelegt" : ""));
+      var ch = F.filter(function (f) { return !pre || f.i.value.trim() !== f.v; });
+      send(n + ": " + (ch.length ? ch.map(function (f) { return f.k + "=" + (f.i.value.trim() || "–"); }).join("; ") : "nichts geändert") + (pre ? "; Rest wie vorbelegt" : ""));
     });
   }
 
