@@ -20,6 +20,7 @@ Einbindung über jsDelivr, immer auf den aktuellen Commit von `main` (beim Anzei
   - `Kit.markieren`: Stift wählen, Sätze antippen
   - `Kit.aenderungen`: Änderungen gelten als angenommen, Antippen lehnt ab
   - `Kit.punkte`: feste Punktzahl auf Einträge verteilen
+  - `Kit.matrix`: Entscheidungsmatrix mit Reglern für Gewichte und Punkte, Rangfolge rechnet live; im Chat mit Knopf „Übernehmen“, auf Artefakt-Seiten ohne Knopf (dort `kit.js` als eigene Datei mitveröffentlichen, weil Artefakt-Seiten jsDelivr nur unter `/npm/` laden)
   - `Kit.luecke`: Platzhalter einer Vorlage als Felder im Text; mit `frei: true` ist der ganze Text editierbar, dazu Knöpfe „In Mail öffnen“ und „Text kopieren“; Datumslücken (`{Datum:date}`) öffnen die Datumsauswahl des Geräts und stehen im Text als „Do., 10.12.“
   - `Kit.start`: Start-Formular (Karten, Knöpfe, Kacheln, Regler, Datum, Freitext; Dateien über den normalen Chat-Anhang)
   - `Kit.termine`: Datumsfeld je Meilenstein, zeigt Abstände und Reihenfolgefehler
