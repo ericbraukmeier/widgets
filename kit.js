@@ -11,6 +11,9 @@
    markieren {t,n, m:["unklar","streichen","belegen"], s:["Satz 1","Satz 2"]}
    aenderungen {t,n, c:[[id,vorher,nachher]]}
    punkte    {t,n, z:10, i:[[id,titel]]}
+   matrix    {t,n, o:[[id,option]], k:[[id,kriterium,gewicht,[punkte je option]]], wmax:10, smax:5, s:"Übernehmen", key:"speicherschlüssel"}
+              Regler je Gewicht (0..wmax) und Punkt (1..smax), Rangfolge als Balken rechnet live. Knopf nur, wo sendPrompt existiert (Chat);
+              auf Artefakt-Seiten ohne Knopf. key: Werte im Browser speichern (nur Artefakt-Seiten). Vermutungen als Vorbelegung in gewicht/punkte.
    termine   {t,n, i:[[id,titel,"2027-03-15"]]}   Datumsfeld je Meilenstein, Abstand in Tagen
    luecke    {t,n, x:"Hallo {Name},\nTermin am {Datum:date} in {Ort?|Raum}"}   Platzhalter {key[:type][?][=vorbelegung][|hinweis]}, ? = optional; mit Vorbelegung kommen nur Änderungen zurück
              frei:true -> ganzer Text editierbar, Lücken bleiben Eingabefelder, an:"empfaenger@…", Knöpfe "In Mail öffnen" (mailto, Zeile "Betreff: …" wird Betreff)
@@ -333,6 +336,75 @@
     });
   }
 
+  function matrix(d, id) {
+    var r = root(id), O = d.o, K = d.k, WM = d.wmax || 10, SM = d.smax || 5, line = "var(--border,#ddd)";
+    var W = K.map(function (k) { return k[2] != null ? k[2] : 0; });
+    var P = K.map(function (k) { return O.map(function (o, j) { return k[3] && k[3][j] != null ? k[3][j] : Math.ceil(SM / 2); }); });
+    if (d.key) {
+      try {
+        var x = JSON.parse(localStorage.getItem(d.key));
+        if (x && x.w && x.w.length === K.length && x.p && x.p.length === K.length) { W = x.w; P = x.p; }
+      } catch (e) {}
+    }
+    function total(a) { return a.reduce(function (s, v) { return s + v; }, 0); }
+    function f2(v) { return v.toFixed(2).replace(".", ","); }
+    function sums() {
+      var tw = total(W);
+      return O.map(function (o, j) { return tw ? K.reduce(function (s, k, i) { return s + W[i] * P[i][j]; }, 0) / tw : 0; });
+    }
+    head(r, d);
+    var res = el("div", "display:grid;gap:10px"), note = el("p", S.s + ";margin:8px 0 4px");
+    r.appendChild(res); r.appendChild(note);
+    var bars = O.map(function (o) {
+      var row = el("div", "display:grid;grid-template-columns:minmax(0,1fr) 3.4em;gap:4px 10px;align-items:center");
+      var val = el("span", "font-size:16px;font-weight:500;text-align:right;white-space:nowrap");
+      var tr = el("div", "grid-column:1/-1;height:10px;border-radius:5px;overflow:hidden;background:" + line);
+      var b = el("div", "height:100%;width:0;border-radius:5px;transition:width .3s");
+      tr.appendChild(b); row.appendChild(el("p", S.t, o[1])); row.appendChild(val); row.appendChild(tr); res.appendChild(row);
+      return { row: row, val: val, bar: b };
+    });
+    var pct = [];
+    function slider(box, label, min, max, v, fn, strong) {
+      var row = el("div", "display:grid;grid-template-columns:minmax(0,8.5em) minmax(0,1fr) 3.4em;gap:10px;align-items:center;min-height:40px");
+      var rg = el("input", "width:100%"), out = el("span", "text-align:right;font-size:14px;font-weight:500;white-space:nowrap", String(v));
+      rg.type = "range"; rg.min = min; rg.max = max; rg.step = 1; rg.value = v; rg.setAttribute("aria-label", label);
+      rg.oninput = function () { fn(+rg.value); out.textContent = rg.value; paint(); };
+      row.appendChild(el("span", strong ? S.t : S.s, label)); row.appendChild(rg); row.appendChild(out); box.appendChild(row);
+      return out;
+    }
+    K.forEach(function (k, i) {
+      var box = el("div", "border-top:0.5px solid " + line + ";padding:10px 0 4px;margin-top:10px");
+      box.appendChild(el("p", S.t + ";font-weight:500;margin-bottom:2px", k[1]));
+      pct.push(slider(box, "Gewicht", 0, WM, W[i], function (v) { W[i] = v; }, true));
+      O.forEach(function (o, j) { slider(box, o[1], 1, SM, P[i][j], function (v) { P[i][j] = v; }); });
+      r.appendChild(box);
+    });
+    function paint() {
+      var s = sums(), tw = total(W), ord = O.map(function (o, j) { return j; }).sort(function (a, b) { return s[b] - s[a]; });
+      ord.forEach(function (j, n) {
+        var b = bars[j]; res.appendChild(b.row);
+        b.val.textContent = f2(s[j]); b.bar.style.width = (s[j] / SM * 100).toFixed(1) + "%";
+        b.bar.style.background = n === 0 && tw ? "var(--text-accent,#0d7680)" : "var(--text-muted,#9a9a9a)";
+      });
+      pct.forEach(function (p, i) { p.textContent = W[i] + " · " + (tw ? Math.round(W[i] / tw * 100) : 0) + " %"; });
+      if (!tw) note.textContent = "Mindestens ein Gewicht über 0 setzen";
+      else if (O.length > 1) {
+        var a = ord[0], b2 = ord[1], g = s[a] - s[b2];
+        note.textContent = g < 0.005 ? O[a][1] + " und " + O[b2][1] + " liegen gleichauf" : O[a][1] + " liegt " + f2(g) + " Punkte vor " + O[b2][1];
+      }
+      if (d.key) { try { localStorage.setItem(d.key, JSON.stringify({ w: W, p: P })); } catch (e) {} }
+    }
+    paint();
+    if (typeof window.sendPrompt === "function") {
+      btn(r, (d.s || "Übernehmen") + " ↗", function () {
+        var s = sums();
+        send((d.n || "Matrix") + ": Gewichte " + K.map(function (k, i) { return k[1] + "=" + W[i]; }).join(", ") +
+          " | Punkte " + O.map(function (o, j) { return o[1] + ": " + K.map(function (k, i) { return k[1] + "=" + P[i][j]; }).join(", "); }).join(" / ") +
+          " | Summen " + O.map(function (o, j) { return o[1] + "=" + f2(s[j]); }).join(", "));
+      });
+    }
+  }
+
   function termine(d, id) {
     var r = root(id), V = {}, rows = [];
     d.i.forEach(function (e) { V[e[0]] = e[2]; });
@@ -581,5 +653,5 @@
     r.appendChild(foot);
   }
 
-  window.Kit = { stapel: stapel, streichen: streichen, eimer: eimer, paar: paar, markieren: markieren, aenderungen: aenderungen, punkte: punkte, termine: termine, luecke: luecke, start: start };
+  window.Kit = { stapel: stapel, streichen: streichen, eimer: eimer, paar: paar, markieren: markieren, aenderungen: aenderungen, punkte: punkte, matrix: matrix, termine: termine, luecke: luecke, start: start };
 })();
