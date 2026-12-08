@@ -14,7 +14,7 @@
    termine   {t,n, i:[[id,titel,"2027-03-15"]]}   Datumsfeld je Meilenstein, Abstand in Tagen
    luecke    {t,n, x:"Hallo {Name},\nTermin am {Datum:date} in {Ort?|Raum}"}   Platzhalter {key[:type][?][=vorbelegung][|hinweis]}, ? = optional; mit Vorbelegung kommen nur Änderungen zurück
              frei:true -> ganzer Text editierbar, Lücken bleiben Eingabefelder, an:"empfaenger@…", Knöpfe "In Mail öffnen" (mailto, Zeile "Betreff: …" wird Betreff)
-                und "Text kopieren"; Senden: nur Lücken geändert -> "key=wert", sonst "n: Volltext\n<text>"
+                und "Text kopieren"; Lücke mit :date = Datumsauswahl des Geräts, im Text als "Do., 10.12." (Jahr nur, wenn nicht das laufende); Senden: nur Lücken geändert -> "key=wert", sonst "n: Volltext\n<text>"
    start     {t, s:"Weiter", q:[{k,l,f:"upload|karten|pills|kacheln|regler|datum|text", v:vorbelegung, m:mehrfach, other:true,
               o:["Text"] | [["Titel","tabler-icon","Unterzeile"]] | [["Titel","doc|slides|table|chart"]], min,max,step,a:["links","rechts"], ph}]}
               Start-Formular im Kit-Stil; upload = Hinweis auf normalen Chat-Anhang plus Textfeld

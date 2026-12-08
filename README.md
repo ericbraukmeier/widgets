@@ -20,7 +20,7 @@ Einbindung über jsDelivr, immer auf den aktuellen Commit von `main` (beim Anzei
   - `Kit.markieren`: Stift wählen, Sätze antippen
   - `Kit.aenderungen`: Änderungen gelten als angenommen, Antippen lehnt ab
   - `Kit.punkte`: feste Punktzahl auf Einträge verteilen
-  - `Kit.luecke`: Platzhalter einer Vorlage als Felder im Text; mit `frei: true` ist der ganze Text editierbar, dazu Knöpfe „In Mail öffnen“ und „Text kopieren“
+  - `Kit.luecke`: Platzhalter einer Vorlage als Felder im Text; mit `frei: true` ist der ganze Text editierbar, dazu Knöpfe „In Mail öffnen“ und „Text kopieren“; Datumslücken (`{Datum:date}`) öffnen die Datumsauswahl des Geräts und stehen im Text als „Do., 10.12.“
   - `Kit.start`: Start-Formular (Karten, Knöpfe, Kacheln, Regler, Datum, Freitext; Dateien über den normalen Chat-Anhang)
   - `Kit.termine`: Datumsfeld je Meilenstein, zeigt Abstände und Reihenfolgefehler
 - `grill.js`: Verhörrunden des Skills grill-me (`GrillMe.render`, Ziel-Element `<div id="grill">`).
