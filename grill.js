@@ -6,7 +6,8 @@
      q: [{ id:"q4", lv:"skim|check|careful|yours", lr:"reason",
            t:"title", b:"optional body",
            o:[["A","option text",{n:2,a:1}]], ratings 0 weak, 1 mixed, 2 good, missing = n/a
-           m:false,                          true = several options may be picked
+           m:false,                          true = several options, order irrelevant ("A, C");
+                                             false = one option, or several tapped in order ("C → B → A")
            rec:"A" or ["A","C"], w:"why" }] }
 */
 (function () {
@@ -87,11 +88,15 @@
       }
       card.appendChild(el("div", "gm-t", q.id.toUpperCase() + " " + q.t));
       if (q.b) card.appendChild(el("p", "gm-b", q.b));
-      if (q.m) card.appendChild(el("p", "gm-b", "Mehrfachauswahl möglich"));
+      card.appendChild(el("p", "gm-b", q.m ? "Mehrfachauswahl möglich" : "Mehrere antippen kombiniert sie in dieser Reihenfolge"));
       var recs = recList(q), btns = [];
       (q.o || []).forEach(function (o) {
         var b = el("button", "gm-op" + (recs.indexOf(o[0]) >= 0 ? " rec" : ""));
         b.type = "button";
+        var badge = el("span");
+        badge.style.cssText = "font-size:11px;min-width:18px;height:18px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;margin-right:6px;background:var(--fill-accent);color:var(--on-accent)";
+        badge.hidden = true;
+        b.appendChild(badge);
         b.appendChild(el("span", null, o[0] + ": " + o[1]));
         if (recs.indexOf(o[0]) >= 0) {
           var tag = el("span", null, " " + (q.lv === "yours" ? "meine Tendenz" : "Empfehlung"));
@@ -110,14 +115,21 @@
         }
         b.onclick = function () {
           var cur = st[q.id], i = cur.indexOf(o[0]);
-          if (q.m) { if (i >= 0) cur.splice(i, 1); else cur.push(o[0]); }
-          else st[q.id] = i >= 0 ? [] : [o[0]];
+          if (i >= 0) cur.splice(i, 1); else cur.push(o[0]);
           if (st[q.id].length) { defer[q.id] = false; }
           paint(); err.hidden = true;
         };
-        btns.push([o[0], b]);
+        btns.push([o[0], b, badge]);
         card.appendChild(b);
       });
+      var ansRow = el("div", "gm-row");
+      ansRow.style.justifyContent = "space-between";
+      var ans = el("span"); ans.style.cssText = "font-size:13px";
+      var rst = el("button", "gm-def"); rst.type = "button"; rst.setAttribute("aria-label", "Auswahl zurücksetzen");
+      rst.textContent = "✕";
+      rst.onclick = function () { st[q.id] = []; paint(); };
+      ansRow.appendChild(ans); ansRow.appendChild(rst);
+      if ((q.o || []).length) card.appendChild(ansRow);
       if (q.w) card.appendChild(el("p", "gm-w", q.w));
       var ta = el("textarea");
       ta.style.cssText = "width:100%;margin-top:10px;font-size:13px;min-height:38px;box-sizing:border-box";
@@ -129,11 +141,16 @@
       dbtn.onclick = function () { defer[q.id] = !defer[q.id]; if (defer[q.id]) st[q.id] = []; paint(); err.hidden = true; };
       row.appendChild(dbtn); card.appendChild(row);
       q._paint = function () {
+        var cur = st[q.id];
         btns.forEach(function (p) {
-          var on = st[q.id].indexOf(p[0]) >= 0, isRec = recs.indexOf(p[0]) >= 0;
+          var pos = cur.indexOf(p[0]), on = pos >= 0, isRec = recs.indexOf(p[0]) >= 0;
           p[1].style.cssText = BASE["gm-op"] + (on ? ";" + SEL : isRec ? ";" + REC : "");
           p[1].classList.toggle("sel", on);
+          p[2].hidden = !(on && !q.m && cur.length > 1);
+          p[2].textContent = String(pos + 1);
         });
+        ans.textContent = "Deine Antwort: " + (cur.length ? cur.join(q.m ? ", " : " → ") : "–");
+        rst.hidden = !cur.length;
         dbtn.style.cssText = BASE["gm-def"] + (defer[q.id] ? ";" + DEFON : "");
         dbtn.classList.toggle("on", !!defer[q.id]);
         dbtn.textContent = defer[q.id] ? "Zurückgestellt" : "Zurückstellen";
@@ -180,8 +197,8 @@
         var recs = recList(q);
         if (defer[q.id]) s = "zurückgestellt";
         else if (a.length) {
-          var same = a.length === recs.length && a.every(function (k) { return recs.indexOf(k) >= 0; });
-          s = a.join(", ") + (same ? " (Empfehlung)" : "");
+          var same = a.length === recs.length && a.every(function (k, i) { return q.m ? recs.indexOf(k) >= 0 : recs[i] === k; });
+          s = a.join(q.m ? ", " : " → ") + (same ? " (Empfehlung)" : "");
         } else s = "offen";
         if (t) s += " | Anmerkung: " + t.replace(/\s*\n\s*/g, " / ");
         parts.push(q.id.toUpperCase() + ": " + s);
